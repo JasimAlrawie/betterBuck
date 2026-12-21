@@ -8,7 +8,8 @@ subprojects {
             ktlint()   // has its own section below
             diktat()   // has its own section below
             prettier() // has its own section below
-            licenseHeaderFile(rootProject.file("spotless/copyright.kt")) // or licenseHeaderFile
+            val header = rootProject.file("spotless/copyright.kt")
+            if (header.exists()) licenseHeaderFile(header)
         }
         kotlinGradle {
             target("*.gradle.kts") // default target for kotlinGradle

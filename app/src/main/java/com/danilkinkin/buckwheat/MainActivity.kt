@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.pm.ActivityInfo
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
@@ -24,7 +23,7 @@ import androidx.lifecycle.lifecycleScope
 import com.danilkinkin.buckwheat.base.balloon.BalloonProvider
 import com.danilkinkin.buckwheat.data.dao.StorageDao
 import com.danilkinkin.buckwheat.di.migrateToDataStore
-import com.danilkinkin.buckwheat.home.MainScreen
+import com.danilkinkin.buckwheat.tracker.TrackerScreen
 import dagger.hilt.android.AndroidEntryPoint
 import com.danilkinkin.buckwheat.ui.BuckwheatTheme
 import com.danilkinkin.buckwheat.ui.ThemeMode
@@ -69,7 +68,6 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val localContext = LocalContext.current
-            val activityResultRegistryOwner = LocalActivityResultRegistryOwner.current
 
             LaunchedEffect(Unit) {
                 syncTheme(localContext)
@@ -90,8 +88,6 @@ class MainActivity : ComponentActivity() {
                 .systemBars
                 .asPaddingValues()
 
-            CatchAndSendCrashReport()
-
             if (isReady.value) {
                 BuckwheatTheme {
                     OverrideLocalize {
@@ -100,7 +96,7 @@ class MainActivity : ComponentActivity() {
                                 LocalWindowSize provides widthSizeClass,
                                 LocalWindowInsets provides windowInsets,
                             ) {
-                                MainScreen(activityResultRegistryOwner)
+                                TrackerScreen()
 
                                 LaunchedEffect(Unit) {
                                     // App rendered and splash screen can be hidden

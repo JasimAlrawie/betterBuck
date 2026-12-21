@@ -25,6 +25,9 @@ data class Transaction(
 
     @ColumnInfo(name = "comment", defaultValue = "")
     val comment: String = "",
+
+    @ColumnInfo(name = "category", defaultValue = "'Other'")
+    val category: String = "Other",
 ) {
     @PrimaryKey(autoGenerate = true) var uid: Int = 0
 }
