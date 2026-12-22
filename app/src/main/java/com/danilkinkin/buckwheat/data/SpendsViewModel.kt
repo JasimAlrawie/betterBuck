@@ -147,74 +147,11 @@ class SpendsViewModel @Inject constructor(
 
     // Background tasks
     private fun runChangeDayAction() {
-        viewModelScope.launch {
-            val lastChangeDailyBudgetDate = spendsRepository.getLastChangeDailyBudgetDate().first()
-            val finishPeriodDate = spendsRepository.getFinishPeriodDate().first()
-            val finishPeriodActualDate = spendsRepository.getFinishPeriodActualDate().first()
-            val dailyBudget = spendsRepository.getDailyBudget().first()
-            val spentFromDailyBudget = spendsRepository.getSpentFromDailyBudget().first()
-            val restedBudgetDistributionMethod =
-                spendsRepository.getRestedBudgetDistributionMethod().first()
-
-            val finishDayNotReached = if (finishPeriodActualDate === null) {
-                finishPeriodDate !== null
-                        && countDaysToToday(finishPeriodDate) > 0
-            } else {
-                countDaysToToday(finishPeriodActualDate) > 0
-            }
-
-            val finishTimeReached = if (finishPeriodActualDate === null) {
-                finishPeriodDate !== null
-                        && finishPeriodDate.time <= Date().time
-            } else {
-                finishPeriodActualDate.time <= Date().time
-            }
-
-            when {
-                lastChangeDailyBudgetDate !== null
-                        && !isToday(lastChangeDailyBudgetDate)
-                        && finishDayNotReached -> {
-                    if (dailyBudget - spentFromDailyBudget > BigDecimal.ZERO) {
-                        when (restedBudgetDistributionMethod) {
-                            RestedBudgetDistributionMethod.ASK -> {
-                                requireDistributionRestedBudget.value = true
-                            }
-
-                            RestedBudgetDistributionMethod.REST -> {
-                                val whatBudgetForDay =
-                                    spendsRepository.whatBudgetForDay(applyTodaySpends = true)
-                                setDailyBudget(whatBudgetForDay)
-                            }
-
-                            RestedBudgetDistributionMethod.ADD_TODAY -> {
-                                val notSpent = spendsRepository.howMuchNotSpent(
-                                    excludeSkippedPart = true,
-                                )
-
-                                setDailyBudget(notSpent)
-                            }
-                        }
-                    } else {
-                        val whatBudgetForDay =
-                            spendsRepository.whatBudgetForDay(applyTodaySpends = true)
-                        setDailyBudget(whatBudgetForDay)
-                    }
-                }
-
-                lastChangeDailyBudgetDate === null -> {
-                    requireSetBudget.value = true
-                }
-
-                finishTimeReached -> {
-                    periodFinished.value = true
-                }
-            }
-
-            // Bug fix https://github.com/danilkinkin/buckwheat/issues/28
-            if (dailyBudget - spentFromDailyBudget > BigDecimal.ZERO) {
-                hideOverspendingWarn(false)
-            }
-        }
+        // Expenses Manager mode: never block the user with onboarding,
+        // daily budget redistribution, or period-finished screens.
+        requireSetBudget.value = false
+        requireDistributionRestedBudget.value = false
+        periodFinished.value = false
     }
 
     private fun runScheduledDetectChangeDayTask() {

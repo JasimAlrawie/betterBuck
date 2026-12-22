@@ -97,9 +97,8 @@ fun CategoriesChartCard(
         main = if (isNightMode) MaterialTheme.colorScheme.surfaceVariant else Color(0xFFCCCCCC),
     )
 
-    var offsetColor = 0
-
-    val tags by remember {
+    val tags by remember(spends, labelWithoutTag, labelRest, colors, restColor) {
+        var offsetColor = 0
         // Convert to TagUsage, group by tag and sum amounts
         var result = spends
             .map { it.copy(comment = it.comment.ifEmpty { labelWithoutTag }) }
@@ -176,7 +175,7 @@ fun CategoriesChartCard(
                         )
                         Column {
                             Text(
-                                text = "We can't split your spends by categories",
+                                text = stringResource(R.string.not_enough_data_for_tags_chart),
                                 style = MaterialTheme.typography.bodyLarge.copy(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 ),
@@ -186,7 +185,7 @@ fun CategoriesChartCard(
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
                                 Text(
-                                    text = "Use tags to see chart by categories ",
+                                    text = stringResource(R.string.not_enough_data_for_tags_chart_use_tags_hint),
                                     style = MaterialTheme.typography.bodyMedium.copy(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(0.8f),
                                     ),

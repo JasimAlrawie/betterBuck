@@ -314,7 +314,7 @@ fun Keyboard(
                                                 Transaction(
                                                     type = TransactionType.SPENT,
                                                     value = editorViewModel.currentSpent,
-                                                    date = Date(),
+                                                    date = editorViewModel.currentDate,
                                                     comment = (editorViewModel.currentComment.value
                                                         ?: "").trim()
                                                 )

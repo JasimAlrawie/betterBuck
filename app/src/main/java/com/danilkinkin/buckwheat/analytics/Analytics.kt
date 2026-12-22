@@ -1,48 +1,42 @@
 package com.danilkinkin.buckwheat.analytics
 
 import androidx.activity.result.ActivityResultRegistryOwner
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.livedata.observeAsState
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.zIndex
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.danilkinkin.buckwheat.LocalWindowInsets
 import com.danilkinkin.buckwheat.R
-import com.danilkinkin.buckwheat.base.ButtonRow
-import com.danilkinkin.buckwheat.data.AppViewModel
-import com.danilkinkin.buckwheat.data.SpendsViewModel
-import com.danilkinkin.buckwheat.data.entities.TransactionType
 import com.danilkinkin.buckwheat.analytics.categoriesChart.CategoriesChartCard
+import com.danilkinkin.buckwheat.base.ButtonRow
+import com.danilkinkin.buckwheat.data.ExtendCurrency
+import com.danilkinkin.buckwheat.data.SpendsViewModel
 import com.danilkinkin.buckwheat.ui.BuckwheatTheme
-import com.danilkinkin.buckwheat.wallet.DaysLeftCard
+import com.danilkinkin.buckwheat.util.calculateExpenseTotals
+import com.danilkinkin.buckwheat.util.numberFormat
 import com.danilkinkin.buckwheat.wallet.rememberExportCSV
 
 const val ANALYTICS_SHEET = "finishPeriod"
@@ -52,35 +46,25 @@ data class Size(val width: Dp, val height: Dp)
 @Composable
 fun Analytics(
     spendsViewModel: SpendsViewModel = hiltViewModel(),
-    appViewModel: AppViewModel = hiltViewModel(),
     activityResultRegistryOwner: ActivityResultRegistryOwner? = null,
     onCreateNewPeriod: () -> Unit = {},
     onClose: () -> Unit = {},
 ) {
-    val periodFinished by spendsViewModel.periodFinished.observeAsState(false)
-    val transactions by spendsViewModel.transactions.observeAsState(emptyList())
+    val context = LocalContext.current
     val spends by spendsViewModel.spends.observeAsState(emptyList())
-    val wholeBudget = spendsViewModel.budget.value!!
+    val currency by spendsViewModel.currency.observeAsState(ExtendCurrency.none())
     val scrollState = rememberScrollState()
 
-    val finishPeriodActualDate by spendsViewModel.finishPeriodActualDate.observeAsState(null)
-
-    // Need to hide calendar after migration to transactions,
-    // because after migration can't restore some transactions like INCOME & SET_DAILY_BUDGET
-    val afterMigrationToTransactions =
-        remember(transactions) { mutableStateOf(transactions.none { it.type == TransactionType.INCOME }) }
-
+    val totals = remember(spends) { calculateExpenseTotals(spends) }
 
     val navigationBarHeight =
         LocalWindowInsets.current.calculateBottomPadding().coerceAtLeast(16.dp)
 
     Surface(Modifier.height(IntrinsicSize.Min)) {
         Column {
-            if (!periodFinished) {
-                MiddlePeriodAnalyticsHeader(
-                    onClose = onClose,
-                )
-            }
+            MiddlePeriodAnalyticsHeader(
+                onClose = onClose,
+            )
             Column(
                 modifier = Modifier.verticalScroll(scrollState)
             ) {
@@ -88,39 +72,85 @@ fun Analytics(
                     modifier = Modifier.padding(horizontal = 16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    if (periodFinished) {
-                        FinishedPeriodHeader(
-                            scrollState = scrollState,
-                            hasSpends = spends.isNotEmpty(),
-                        )
-                    }
                     Column(Modifier.fillMaxWidth()) {
-                        WholeBudgetCard(
-                            budget = wholeBudget,
-                            currency = spendsViewModel.currency.value!!,
-                            startDate = spendsViewModel.startPeriodDate.value!!,
-                            finishDate = spendsViewModel.finishPeriodDate.value!!,
-                            actualFinishDate = finishPeriodActualDate,
+                        // Today & This Week
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(IntrinsicSize.Min),
+                        ) {
+                            StatCard(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight(),
+                                value = numberFormat(context, totals.today, currency),
+                                label = stringResource(R.string.spent_today),
+                                colors = CardDefaults.cardColors(
+                                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                ),
+                            )
+                            Spacer(modifier = Modifier.width(12.dp))
+                            StatCard(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight(),
+                                value = numberFormat(context, totals.thisWeek, currency),
+                                label = stringResource(R.string.spent_this_week),
+                                colors = CardDefaults.cardColors(
+                                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                ),
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(12.dp))
+                        // This Month & This Year
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(IntrinsicSize.Min),
+                        ) {
+                            StatCard(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight(),
+                                value = numberFormat(context, totals.thisMonth, currency),
+                                label = stringResource(R.string.spent_this_month),
+                                colors = CardDefaults.cardColors(
+                                    containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                                ),
+                            )
+                            Spacer(modifier = Modifier.width(12.dp))
+                            StatCard(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight(),
+                                value = numberFormat(context, totals.thisYear, currency),
+                                label = stringResource(R.string.spent_this_year),
+                                colors = CardDefaults.cardColors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                ),
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(16.dp))
+                        // Interactive Week / Month / Year Bar Chart
+                        PeriodBarChartCard(
+                            modifier = Modifier.fillMaxWidth(),
+                            spends = spends,
+                            currency = currency,
                         )
                         Spacer(modifier = Modifier.height(16.dp))
                         if (spends.isNotEmpty()) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(IntrinsicSize.Min),
-                            ) {
-                                RestAndSpentBudgetCard(modifier = Modifier.weight(1f))
-                                Spacer(modifier = Modifier.width(16.dp))
-                                if (periodFinished) {
-                                    FillCircleStub()
-                                } else {
-                                    DaysLeftCard(
-                                        startDate = spendsViewModel.startPeriodDate.value!!,
-                                        finishDate = spendsViewModel.finishPeriodDate.value!!,
-                                    )
-                                }
-                            }
+                            // Categories Donut Chart
+                            CategoriesChartCard(
+                                modifier = Modifier.fillMaxWidth(),
+                                spends = spends,
+                                currency = currency,
+                            )
                             Spacer(modifier = Modifier.height(16.dp))
+                            // Min / Max Expense Cards
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -132,41 +162,44 @@ fun Analytics(
                                         .fillMaxHeight(),
                                     isMin = true,
                                     spends = spends,
-                                    currency = spendsViewModel.currency.value!!,
+                                    currency = currency,
                                 )
-                                Spacer(modifier = Modifier.width(16.dp))
+                                Spacer(modifier = Modifier.width(12.dp))
                                 MinMaxSpentCard(
                                     modifier = Modifier
                                         .weight(1f)
                                         .fillMaxHeight(),
                                     isMin = false,
                                     spends = spends,
-                                    currency = spendsViewModel.currency.value!!,
+                                    currency = currency,
                                 )
                             }
-                            Spacer(modifier = Modifier.height(16.dp))
-                            SpendsCountCard(
-                                modifier = Modifier.fillMaxWidth(),
-                                count = spends.size,
-                            )
-                            if (!afterMigrationToTransactions.value) {
-                                Spacer(modifier = Modifier.height(36.dp))
-                                SpendsCalendar(
-                                    modifier = Modifier.zIndex(-1f),
-                                    budget = wholeBudget,
-                                    transactions = transactions,
-                                    startDate = spendsViewModel.startPeriodDate.value!!,
-                                    finishDate = spendsViewModel.finishPeriodDate.value!!,
-                                    actualFinishDate = finishPeriodActualDate,
-                                    currency = spendsViewModel.currency.value!!,
+                            Spacer(modifier = Modifier.height(12.dp))
+                            // Total count & All-time total
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(IntrinsicSize.Min),
+                            ) {
+                                SpendsCountCard(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight(),
+                                    count = spends.size,
+                                )
+                                Spacer(modifier = Modifier.width(12.dp))
+                                StatCard(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight(),
+                                    value = numberFormat(context, totals.allTime, currency),
+                                    label = stringResource(R.string.all_time_total),
+                                    colors = CardDefaults.cardColors(
+                                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    ),
                                 )
                             }
-                            Spacer(modifier = Modifier.height(36.dp))
-                            CategoriesChartCard(
-                                modifier = Modifier.fillMaxWidth(),
-                                spends = spends,
-                                currency = spendsViewModel.currency.value!!,
-                            )
                             Spacer(modifier = Modifier.height(16.dp))
                         }
                     }
@@ -182,46 +215,9 @@ fun Analytics(
                         text = stringResource(R.string.export_to_csv),
                         onClick = { exportCSVLaunch() },
                     )
-
-                    Spacer(modifier = Modifier.height(16.dp))
                 }
 
-                if (periodFinished) {
-                    Spacer(
-                        Modifier
-                            .height(60.dp + navigationBarHeight)
-                            .fillMaxWidth()
-                    )
-                }
-            }
-        }
-
-
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(bottom = navigationBarHeight),
-            contentAlignment = Alignment.BottomCenter,
-        ) {
-            if (periodFinished) {
-                Button(modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(60.dp)
-                    .padding(horizontal = 16.dp),
-                    onClick = {
-                        onCreateNewPeriod()
-                        onClose()
-                    }) {
-                    Text(
-                        text = stringResource(R.string.new_period_title),
-                        style = MaterialTheme.typography.bodyLarge,
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Icon(
-                        painter = painterResource(R.drawable.ic_arrow_forward),
-                        contentDescription = null,
-                    )
-                }
+                Spacer(modifier = Modifier.height(navigationBarHeight + 16.dp))
             }
         }
     }

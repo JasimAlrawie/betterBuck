@@ -119,10 +119,11 @@ fun CustomTag(
     var renderPopup by remember { mutableStateOf(false) }
 
     observeLiveData(editorViewModel.stage) {
-        if (it === EditStage.CREATING_SPENT) {
+        if (it === EditStage.IDLE) {
+            val comment = editorViewModel.currentComment.value ?: ""
             value = TextFieldValue(
-                "",
-                TextRange(0),
+                comment,
+                TextRange(comment.length),
             )
         }
     }

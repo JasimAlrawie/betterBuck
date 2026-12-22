@@ -438,41 +438,26 @@ class SpendsRepository @Inject constructor(
         context.budgetDataStore.edit {
             try {
                 if (isSameDay(newTransaction.date, getCurrentDateUseCase())) {
-                    val spentFromDailyBudget = it[spentFromDailyBudgetStoreKey]?.toBigDecimal()!!
+                    val spentFromDailyBudget =
+                        it[spentFromDailyBudgetStoreKey]?.toBigDecimalOrNull() ?: BigDecimal.ZERO
                     it[spentFromDailyBudgetStoreKey] =
                         (spentFromDailyBudget + newTransaction.value).toString()
                 } else {
-                    val finishPeriodDate =
-                        it[finishPeriodDateStoreKey]?.let { value -> Date(value) }!!
-                    val dailyBudget = it[dailyBudgetStoreKey]?.toBigDecimal()!!
-                    val spent = it[spentStoreKey]?.toBigDecimal()!!
-
-                    val spreadDeltaSpentPerRestDays = newTransaction.value
-                        .divide(
-                            countDays(finishPeriodDate, getCurrentDateUseCase()).toBigDecimal(),
-                            2,
-                            RoundingMode.HALF_EVEN,
-                        )
-
-                    Log.d(
-                        "SpendsRepository",
-                        "Add spent for previous day ["
-                                + "spent: $spent "
-                                + "dailyBudget: $dailyBudget "
-                                + "spreadDeltaSpentPerRestDays: $spreadDeltaSpentPerRestDays "
-                                + "spentDate: ${newTransaction.date} "
-                                + "getCurrentDateUseCase: ${getCurrentDateUseCase()} "
-                                + "countDays: ${
-                            countDays(
-                                finishPeriodDate,
-                                getCurrentDateUseCase()
-                            )
-                        } "
-                                + "]"
-                    )
-
-                    it[dailyBudgetStoreKey] = (dailyBudget - spreadDeltaSpentPerRestDays).toString()
+                    val spent = it[spentStoreKey]?.toBigDecimalOrNull() ?: BigDecimal.ZERO
                     it[spentStoreKey] = (spent + newTransaction.value).toString()
+
+                    val finishPeriodDate = it[finishPeriodDateStoreKey]?.let { value -> Date(value) }
+                    val dailyBudget = it[dailyBudgetStoreKey]?.toBigDecimalOrNull()
+                    if (finishPeriodDate != null && dailyBudget != null) {
+                        val restDays = countDays(finishPeriodDate, getCurrentDateUseCase()).coerceAtLeast(1)
+                        val spreadDeltaSpentPerRestDays = newTransaction.value
+                            .divide(
+                                restDays.toBigDecimal(),
+                                2,
+                                RoundingMode.HALF_EVEN,
+                            )
+                        it[dailyBudgetStoreKey] = (dailyBudget - spreadDeltaSpentPerRestDays).toString()
+                    }
                 }
             } catch (e: Exception) {
                 context.errorForReport = e.stackTraceToString()
@@ -484,40 +469,33 @@ class SpendsRepository @Inject constructor(
         this.transactionDao.deleteById(transactionForRemove.uid)
 
         context.budgetDataStore.edit {
-            if (isSameDay(transactionForRemove.date, getCurrentDateUseCase())) {
-                val spentFromDailyBudget = it[spentFromDailyBudgetStoreKey]?.toBigDecimal()!!
+            try {
+                if (isSameDay(transactionForRemove.date, getCurrentDateUseCase())) {
+                    val spentFromDailyBudget =
+                        it[spentFromDailyBudgetStoreKey]?.toBigDecimalOrNull() ?: BigDecimal.ZERO
 
-                it[spentFromDailyBudgetStoreKey] =
-                    (spentFromDailyBudget - transactionForRemove.value).toString()
-            } else {
-                val finishPeriodDate = it[finishPeriodDateStoreKey]?.let { value -> Date(value) }!!
-                val dailyBudget = it[dailyBudgetStoreKey]?.toBigDecimal()!!
-                val spent = it[spentStoreKey]?.toBigDecimal()!!
+                    it[spentFromDailyBudgetStoreKey] =
+                        (spentFromDailyBudget - transactionForRemove.value).coerceAtLeast(BigDecimal.ZERO).toString()
+                } else {
+                    val spent = it[spentStoreKey]?.toBigDecimalOrNull() ?: BigDecimal.ZERO
+                    it[spentStoreKey] =
+                        (spent - transactionForRemove.value).coerceAtLeast(BigDecimal.ZERO).toString()
 
-                val restDays = countDays(finishPeriodDate, getCurrentDateUseCase())
-                val spreadDeltaSpentPerRestDays = transactionForRemove.value
-                    .divide(
-                        restDays.toBigDecimal(),
-                        2,
-                        RoundingMode.HALF_EVEN,
-                    )
-
-                Log.d(
-                    "SpendsRepository",
-                    "Remove spent from previous day { "
-                            + transactionForRemove
-                            + " } ["
-                            + "spent: $spent "
-                            + "dailyBudget: $dailyBudget "
-                            + "spreadDeltaSpentPerRestDays: $spreadDeltaSpentPerRestDays "
-                            + "spentDate: ${transactionForRemove.date} "
-                            + "getCurrentDateUseCase: ${getCurrentDateUseCase()} "
-                            + "countDays: $restDays "
-                            + "]"
-                )
-
-                it[dailyBudgetStoreKey] = (dailyBudget + spreadDeltaSpentPerRestDays).toString()
-                it[spentStoreKey] = (spent - transactionForRemove.value).toString()
+                    val finishPeriodDate = it[finishPeriodDateStoreKey]?.let { value -> Date(value) }
+                    val dailyBudget = it[dailyBudgetStoreKey]?.toBigDecimalOrNull()
+                    if (finishPeriodDate != null && dailyBudget != null) {
+                        val restDays = countDays(finishPeriodDate, getCurrentDateUseCase()).coerceAtLeast(1)
+                        val spreadDeltaSpentPerRestDays = transactionForRemove.value
+                            .divide(
+                                restDays.toBigDecimal(),
+                                2,
+                                RoundingMode.HALF_EVEN,
+                            )
+                        it[dailyBudgetStoreKey] = (dailyBudget + spreadDeltaSpentPerRestDays).toString()
+                    }
+                }
+            } catch (e: Exception) {
+                context.errorForReport = e.stackTraceToString()
             }
         }
     }

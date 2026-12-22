@@ -20,12 +20,21 @@ import com.danilkinkin.buckwheat.ui.BuckwheatTheme
 @Composable
 fun Tag(
     value: String,
+    selected: Boolean = false,
     onClick: () -> Unit = {},
 ) {
     Surface(
         shape = CircleShape,
-        color = MaterialTheme.colorScheme.surface,
-        contentColor = MaterialTheme.colorScheme.onSurface,
+        color = if (selected) {
+            MaterialTheme.colorScheme.primaryContainer
+        } else {
+            MaterialTheme.colorScheme.surface
+        },
+        contentColor = if (selected) {
+            MaterialTheme.colorScheme.onPrimaryContainer
+        } else {
+            MaterialTheme.colorScheme.onSurface
+        },
         modifier = Modifier
             .height(44.dp)
             .clip(CircleShape)
